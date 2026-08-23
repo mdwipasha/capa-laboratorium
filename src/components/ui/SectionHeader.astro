@@ -1,0 +1,25 @@
+---
+interface Props {
+	kicker: string;
+	title: string;
+	description?: string;
+	count?: number;
+}
+
+const { kicker, title, description, count } = Astro.props;
+---
+
+<div class="section-header">
+	<div>
+		<p class="kicker">{kicker}</p>
+		<h2>{title}</h2>
+	</div>
+	{
+		typeof count === 'number' && (
+			<p class="section-count" aria-label={`${count} entries`}>
+				{String(count).padStart(2, '0')}
+			</p>
+		)
+	}
+</div>
+{description && <p class="section-description">{description}</p>}

@@ -1,0 +1,100 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getAdminDb } from '../../lib/admin/session';
+import { getDashboardOverview } from '../../lib/db/admin';
+import { formatProjectStatus } from '../../lib/utils/labels';
+
+const admin = await getAdminDb(Astro.cookies);
+
+if (!admin) {
+	return Astro.redirect('/admin/login');
+}
+
+let error = '';
+let overview;
+
+try {
+	overview = await getDashboardOverview(admin.supabase);
+} catch {
+	error = 'Dashboard data could not be loaded.';
+	overview = {
+		statusCounts: [],
+		recentProjects: [],
+		recentCurrently: [],
+		about: null,
+	};
+}
+---
+
+<AdminLayout title="Overview" user={admin.session.user} error={error}>
+	<section class="admin-grid">
+		<div class="admin-panel">
+			<div class="admin-panel-heading">
+				<h2>Counts by status</h2>
+				<a href="/admin/projects">Manage projects</a>
+			</div>
+			<div class="admin-counts">
+				{
+					overview.statusCounts.length > 0 ? (
+						overview.statusCounts.map((entry) => (
+							<p>
+								<span>{formatProjectStatus(entry.status)}</span>
+								<strong>{entry.count}</strong>
+							</p>
+						))
+					) : (
+						<p class="admin-empty">No projects yet.</p>
+					)
+				}
+			</div>
+		</div>
+		<div class="admin-panel">
+			<div class="admin-panel-heading">
+				<h2>Recent project updates</h2>
+			</div>
+			<div class="admin-list">
+				{
+					overview.recentProjects.length > 0 ? (
+						overview.recentProjects.map((project) => (
+							<a href={`/admin/projects/${project.id}`}>
+								<strong>{project.title}</strong>
+								<span>{new Date(project.updated_at).toLocaleDateString()}</span>
+							</a>
+						))
+					) : (
+						<p class="admin-empty">No recent project updates.</p>
+					)
+				}
+			</div>
+		</div>
+		<div class="admin-panel">
+			<div class="admin-panel-heading">
+				<h2>Currently</h2>
+				<a href="/admin/currently">Edit</a>
+			</div>
+			<div class="admin-list">
+				{
+					overview.recentCurrently.length > 0 ? (
+						overview.recentCurrently.map((entry) => (
+							<p>
+								<strong>{entry.title}</strong>
+								<span>{entry.active ? 'Active' : 'Hidden'}</span>
+							</p>
+						))
+					) : (
+						<p class="admin-empty">No currently entries.</p>
+					)
+				}
+			</div>
+		</div>
+		<div class="admin-panel">
+			<div class="admin-panel-heading">
+				<h2>About content</h2>
+				<a href="/admin/about">Edit</a>
+			</div>
+			<p class="admin-empty">
+				{overview.about ? overview.about.headline : 'About content is empty.'}
+			</p>
+		</div>
+	</section>
+</AdminLayout>

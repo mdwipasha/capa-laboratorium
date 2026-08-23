@@ -1,0 +1,227 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getAdminDb } from '../../lib/admin/session';
+import { listCurrentlyEntries } from '../../lib/db/admin';
+import { formatCurrentlyCategory } from '../../lib/utils/labels';
+import {
+	FormError,
+	booleanField,
+	currentlyCategoryField,
+	integerField,
+	optionalTextField,
+	requireConfirmation,
+	textField,
+} from '../../lib/validation/forms';
+
+const admin = await getAdminDb(Astro.cookies);
+
+if (!admin) {
+	return Astro.redirect('/admin/login');
+}
+
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	try {
+		const formData = await Astro.request.formData();
+		const action = String(formData.get('action') ?? '');
+
+		if (action === 'add-entry') {
+			const { error: insertError } = await admin.supabase
+				.from('currently_entries')
+				.insert({
+					category: currentlyCategoryField(formData),
+					title: textField(formData, 'title', 'Title'),
+					description: optionalTextField(formData, 'description'),
+					url: optionalTextField(formData, 'url'),
+					active: booleanField(formData, 'active'),
+					display_order: integerField(formData, 'display_order'),
+				});
+
+			if (insertError) throw insertError;
+
+			return Astro.redirect('/admin/currently?saved=1');
+		}
+
+		if (action === 'update-entry') {
+			const id = textField(formData, 'id', 'Entry');
+			const { error: updateError } = await admin.supabase
+				.from('currently_entries')
+				.update({
+					category: currentlyCategoryField(formData),
+					title: textField(formData, 'title', 'Title'),
+					description: optionalTextField(formData, 'description'),
+					url: optionalTextField(formData, 'url'),
+					active: booleanField(formData, 'active'),
+					display_order: integerField(formData, 'display_order'),
+				})
+				.eq('id', id);
+
+			if (updateError) throw updateError;
+
+			return Astro.redirect('/admin/currently?saved=1');
+		}
+
+		if (action === 'delete-entry') {
+			requireConfirmation(formData);
+			const id = textField(formData, 'id', 'Entry');
+			const { error: deleteError } = await admin.supabase
+				.from('currently_entries')
+				.delete()
+				.eq('id', id);
+
+			if (deleteError) throw deleteError;
+
+			return Astro.redirect('/admin/currently?saved=1');
+		}
+	} catch (caughtError) {
+		error =
+			caughtError instanceof FormError
+				? caughtError.message
+				: 'Currently entry could not be saved.';
+	}
+}
+
+let entries = [];
+
+try {
+	entries = await listCurrentlyEntries(admin.supabase);
+} catch {
+	error = error || 'Currently entries could not be loaded.';
+}
+
+const message = Astro.url.searchParams.has('saved')
+	? 'Currently entries saved.'
+	: '';
+const categories = [
+	'building',
+	'exploring',
+	'learning',
+	'working',
+	'listening',
+	'reading',
+	'experimenting',
+	'other',
+] as const;
+---
+
+<AdminLayout
+	title="Currently"
+	user={admin.session.user}
+	message={message}
+	error={error}
+>
+	<section class="admin-panel">
+		<div class="admin-panel-heading">
+			<h2>Active snapshot</h2>
+			<a href="/#currently">View public section</a>
+		</div>
+		<div class="admin-list">
+			{
+				entries.length > 0 ? (
+					entries.map((entry) => (
+						<div class="admin-record">
+							<form method="post" class="admin-form admin-form-wide">
+								<input type="hidden" name="action" value="update-entry" />
+								<input type="hidden" name="id" value={entry.id} />
+								<label>
+									<span>Category</span>
+									<select name="category">
+										{categories.map((category) => (
+											<option
+												value={category}
+												selected={entry.category === category}
+											>
+												{formatCurrentlyCategory(category)}
+											</option>
+										))}
+									</select>
+								</label>
+								<label>
+									<span>Title</span>
+									<input name="title" value={entry.title} required />
+								</label>
+								<label>
+									<span>URL</span>
+									<input type="url" name="url" value={entry.url ?? ''} />
+								</label>
+								<label>
+									<span>Order</span>
+									<input
+										type="number"
+										name="display_order"
+										value={entry.display_order}
+									/>
+								</label>
+								<label class="admin-full">
+									<span>Description</span>
+									<textarea name="description" rows="2">
+										{entry.description}
+									</textarea>
+								</label>
+								<label class="admin-checkbox">
+									<input type="checkbox" name="active" checked={entry.active} />
+									<span>Active</span>
+								</label>
+								<button type="submit">Save entry</button>
+							</form>
+							<form method="post" class="admin-danger-form">
+								<input type="hidden" name="action" value="delete-entry" />
+								<input type="hidden" name="id" value={entry.id} />
+								<label class="admin-checkbox">
+									<input type="checkbox" name="confirm" required />
+									<span>Confirm delete</span>
+								</label>
+								<button type="submit">Delete entry</button>
+							</form>
+						</div>
+					))
+				) : (
+					<p class="admin-empty">No currently entries yet.</p>
+				)
+			}
+		</div>
+	</section>
+
+	<section class="admin-panel">
+		<div class="admin-panel-heading">
+			<h2>Add entry</h2>
+		</div>
+		<form method="post" class="admin-form admin-form-wide">
+			<input type="hidden" name="action" value="add-entry" />
+			<label>
+				<span>Category</span>
+				<select name="category">
+					{
+						categories.map((category) => (
+							<option value={category}>
+								{formatCurrentlyCategory(category)}
+							</option>
+						))
+					}
+				</select>
+			</label>
+			<label>
+				<span>Title</span>
+				<input name="title" required />
+			</label>
+			<label>
+				<span>URL</span>
+				<input type="url" name="url" />
+			</label>
+			<label>
+				<span>Order</span>
+				<input type="number" name="display_order" value="0" />
+			</label>
+			<label class="admin-full">
+				<span>Description</span>
+				<textarea name="description" rows="2"></textarea>
+			</label>
+			<label class="admin-checkbox">
+				<input type="checkbox" name="active" checked />
+				<span>Active</span>
+			</label>
+			<button type="submit">Add entry</button>
+		</form>
+	</section>
+</AdminLayout>

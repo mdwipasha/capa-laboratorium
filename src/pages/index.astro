@@ -1,11 +1,120 @@
 ---
-import Welcome from '../components/Welcome.astro';
+import AboutPreview from '../components/about/AboutPreview.astro';
+import CurrentlyList from '../components/archive/CurrentlyList.astro';
+import ProjectRow from '../components/projects/ProjectRow.astro';
+import SectionHeader from '../components/ui/SectionHeader.astro';
+import { getAboutData } from '../lib/db/about';
+import { getActiveCurrentlyEntries } from '../lib/db/currently';
+import { getArchivePreview, getFeaturedProjects } from '../lib/db/projects';
 import Layout from '../layouts/Layout.astro';
 
-// Welcome to Astro! Wondering what to do next? Check out the Astro documentation at https://docs.astro.build
-// Don't want to use any of this? Delete everything in this file, the `assets`, `components`, and `layouts` directories, and start fresh.
+const [featuredProjects, archivePreview, currentlyEntries, aboutData] =
+	await Promise.all([
+		getFeaturedProjects(3),
+		getArchivePreview(6),
+		getActiveCurrentlyEntries(5),
+		getAboutData(),
+	]);
 ---
 
-<Layout>
-	<Welcome />
+<Layout
+	title="Capa Laboratorium"
+	description="A living archive of projects, experiments, tools, games, and software artifacts."
+>
+	<section class="hero-section">
+		<div class="hero-grid">
+			<div class="hero-copy">
+				<p class="kicker">Living project archive</p>
+				<h1>Capa Laboratorium records the work as it changes shape.</h1>
+			</div>
+			<div class="hero-note">
+				<p>
+					A browsable home for web experiments, tools, games, desktop builds,
+					mobile sketches, and unfinished machinery.
+				</p>
+				<a class="text-arrow" href="/projects">Enter the archive</a>
+			</div>
+		</div>
+		<div class="hero-register" aria-hidden="true">
+			<span>WEB</span>
+			<span>DESKTOP</span>
+			<span>MOBILE</span>
+			<span>GAME</span>
+			<span>TOOL</span>
+			<span>EXPERIMENT</span>
+		</div>
+	</section>
+
+	<section class="content-section">
+		<SectionHeader
+			kicker="Featured"
+			title="Selected records"
+			description="Not a greatest-hits shelf. Just the pieces currently marked for closer inspection."
+			count={featuredProjects.length}
+		/>
+		<div class="project-list">
+			{
+				featuredProjects.length > 0 ? (
+					featuredProjects.map((project, index) => (
+						<ProjectRow project={project} index={index} featured />
+					))
+				) : (
+					<p class="empty-line">
+						NO FEATURED PROJECTS — mark records as featured from the admin.
+					</p>
+				)
+			}
+		</div>
+	</section>
+
+	<section class="content-section section-split">
+		<div>
+			<SectionHeader
+				kicker="Archive"
+				title="Recent entries"
+				description="A preview of the wider project index."
+				count={archivePreview.length}
+			/>
+		</div>
+		<div class="project-list compact-list">
+			{
+				archivePreview.length > 0 ? (
+					archivePreview.map((project, index) => (
+						<ProjectRow project={project} index={index} />
+					))
+				) : (
+					<p class="empty-line">
+						ARCHIVE EMPTY — projects will appear here from Supabase.
+					</p>
+				)
+			}
+			<a class="text-arrow" href="/projects">Browse every project</a>
+		</div>
+	</section>
+
+	<section class="content-section section-split" id="currently">
+		<SectionHeader
+			kicker="Now"
+			title="Currently"
+			description="A live snapshot, shown only from active entries."
+			count={currentlyEntries.length}
+		/>
+		<CurrentlyList entries={currentlyEntries} />
+	</section>
+
+	<section class="content-section section-split">
+		<SectionHeader
+			kicker="About"
+			title="Person behind the archive"
+			description="Personal context without turning the archive into a resume."
+		/>
+		<div>
+			<AboutPreview
+				content={aboutData.content}
+				links={aboutData.links}
+				compact
+			/>
+			<a class="text-arrow" href="/about">Read about</a>
+		</div>
+	</section>
 </Layout>

@@ -1,0 +1,74 @@
+---
+import {
+	formatProjectStatus,
+	formatProjectType,
+	githubRepositoryUrl,
+} from '../../lib/utils/labels';
+import type { ProjectWithRelations } from '../../types/entities';
+
+interface Props {
+	project: ProjectWithRelations;
+	index: number;
+	featured?: boolean;
+}
+
+const { project, index, featured = false } = Astro.props;
+const primaryMedia = project.media[0];
+const githubLink =
+	project.links.find((link) => link.type === 'github') ??
+	(project.github_repository
+		? {
+				url: githubRepositoryUrl(project.github_repository),
+				label: 'GitHub',
+			}
+		: null);
+---
+
+<article class:list={['project-row', { 'project-row-featured': featured }]}>
+	<a class="project-row-link" href={`/projects/${project.slug}`}>
+		<span class="project-index">{String(index + 1).padStart(2, '0')}</span>
+		<div class="project-row-main">
+			<div class="project-row-copy">
+				<p class="project-meta">
+					<span>{formatProjectType(project.type)}</span>
+					<span>{formatProjectStatus(project.status)}</span>
+					{project.year && <span>{project.year}</span>}
+				</p>
+				<h3>{project.title}</h3>
+				<p>{project.description}</p>
+				{
+					project.technologies.length > 0 && (
+						<ul class="tech-list" aria-label={`${project.title} technologies`}>
+							{project.technologies.slice(0, 5).map((technology) => (
+								<li>{technology.name}</li>
+							))}
+						</ul>
+					)
+				}
+			</div>
+			{
+				primaryMedia?.url && (
+					<div class="project-thumb" aria-hidden="true">
+						<img
+							src={primaryMedia.thumbnail_url ?? primaryMedia.url}
+							alt=""
+							loading="lazy"
+						/>
+					</div>
+				)
+			}
+		</div>
+	</a>
+	{
+		githubLink && (
+			<a
+				class="project-side-link"
+				href={githubLink.url}
+				target="_blank"
+				rel="noreferrer"
+			>
+				{githubLink.label}
+			</a>
+		)
+	}
+</article>

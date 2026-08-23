@@ -1,0 +1,186 @@
+---
+import {
+	formatLinkType,
+	formatProjectStatus,
+	formatProjectType,
+	githubRepositoryUrl,
+} from '../../lib/utils/labels';
+import { getProjectBySlug } from '../../lib/db/projects';
+import Layout from '../../layouts/Layout.astro';
+import type { ProjectLinkType } from '../../types/database';
+import type { ProjectLink } from '../../types/entities';
+
+const { slug } = Astro.params;
+const project = slug ? await getProjectBySlug(slug) : null;
+
+if (!project) {
+	Astro.response.status = 404;
+}
+
+const canonical = Astro.url.href;
+const ogImage = project?.thumbnail_url
+	? new URL(project.thumbnail_url, Astro.url).href
+	: undefined;
+
+const preferredLinkOrder: Record<string, ProjectLinkType[]> = {
+	web: ['production', 'github', 'demo', 'documentation', 'other'],
+	desktop: ['download', 'github', 'documentation', 'demo', 'other'],
+	mobile: ['ios', 'android', 'github', 'documentation', 'demo', 'other'],
+	game: ['demo', 'download', 'production', 'github', 'documentation', 'other'],
+	tool: ['production', 'demo', 'download', 'github', 'documentation', 'other'],
+	experiment: [
+		'demo',
+		'production',
+		'github',
+		'documentation',
+		'download',
+		'other',
+	],
+	other: ['production', 'demo', 'github', 'documentation', 'download', 'other'],
+};
+
+function sortProjectLinks(links: ProjectLink[]) {
+	if (!project) {
+		return [];
+	}
+
+	const order = preferredLinkOrder[project.type] ?? preferredLinkOrder.other;
+
+	return [...links].sort((a, b) => {
+		const typeA = order.indexOf(a.type);
+		const typeB = order.indexOf(b.type);
+		const rankA = typeA === -1 ? order.length : typeA;
+		const rankB = typeB === -1 ? order.length : typeB;
+
+		return rankA - rankB || a.display_order - b.display_order;
+	});
+}
+
+const repositoryLink =
+	project?.github_repository &&
+	!project.links.some((link) => link.type === 'github')
+		? {
+				id: 'github-repository',
+				project_id: project.id,
+				type: 'github' as const,
+				label: 'GitHub',
+				url: githubRepositoryUrl(project.github_repository),
+				display_order: 0,
+				created_at: project.created_at,
+			}
+		: null;
+
+const actionLinks = project
+	? sortProjectLinks(
+			repositoryLink ? [...project.links, repositoryLink] : project.links,
+		)
+	: [];
+
+const contentBlocks =
+	project?.content
+		?.split(/\n{2,}/)
+		.map((block) => block.trim())
+		.filter(Boolean) ?? [];
+---
+
+<Layout
+	title={project
+		? `${project.title} - Capa Laboratorium`
+		: 'Project not found - Capa Laboratorium'}
+	description={project?.description ??
+		'The requested project could not be loaded.'}
+	canonical={canonical}
+	ogImage={ogImage}
+>
+	{
+		project ? (
+			<>
+				<section class="project-detail-hero">
+					<div>
+						<p class="kicker">Project record</p>
+						<h1>{project.title}</h1>
+					</div>
+					<aside class="project-detail-meta" aria-label="Project metadata">
+						<p>{formatProjectType(project.type)}</p>
+						<p>{formatProjectStatus(project.status)}</p>
+						{project.year && <p>{project.year}</p>}
+					</aside>
+				</section>
+
+				<section class="project-detail-intro">
+					<p>{project.description}</p>
+					{actionLinks.length > 0 && (
+						<nav aria-label={`${project.title} links`} class="project-actions">
+							{actionLinks.map((link) => (
+								<a href={link.url} target="_blank" rel="noreferrer">
+									<span>{formatLinkType(link.type)}</span>
+									<strong>{link.label}</strong>
+								</a>
+							))}
+						</nav>
+					)}
+				</section>
+
+				{project.technologies.length > 0 && (
+					<section class="content-section detail-strip">
+						<p class="kicker">Technology</p>
+						<ul
+							class="detail-tech-list"
+							aria-label={`${project.title} technologies`}
+						>
+							{project.technologies.map((technology) => (
+								<li>{technology.name}</li>
+							))}
+						</ul>
+					</section>
+				)}
+
+				{project.media.length > 0 && (
+					<section class="content-section">
+						<div class="detail-media-grid">
+							{project.media.map((media) => (
+								<figure>
+									{media.type === 'video' ? (
+										<video
+											controls
+											src={media.url}
+											poster={media.thumbnail_url ?? undefined}
+										>
+											<track kind="captions" />
+										</video>
+									) : (
+										<img src={media.url} alt={media.alt ?? ''} loading="lazy" />
+									)}
+									{media.caption && <figcaption>{media.caption}</figcaption>}
+								</figure>
+							))}
+						</div>
+					</section>
+				)}
+
+				{contentBlocks.length > 0 && (
+					<section class="content-section detail-content">
+						<p class="kicker">Notes</p>
+						<div>
+							{contentBlocks.map((block) => (
+								<p>{block}</p>
+							))}
+						</div>
+					</section>
+				)}
+			</>
+		) : (
+			<section class="page-heading">
+				<p class="kicker">Missing record</p>
+				<h1>Project could not be loaded.</h1>
+				<p>
+					The archive has no published project for this slug, or the data source
+					is unavailable.
+				</p>
+				<a class="text-arrow" href="/projects">
+					Return to projects
+				</a>
+			</section>
+		)
+	}
+</Layout>

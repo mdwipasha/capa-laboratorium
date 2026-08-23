@@ -1,0 +1,129 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { getAdminDb } from '../../../lib/admin/session';
+import {
+	FormError,
+	booleanField,
+	integerField,
+	optionalTextField,
+	optionalYearField,
+	projectStatusField,
+	projectTypeField,
+	slugify,
+	textField,
+} from '../../../lib/validation/forms';
+
+const admin = await getAdminDb(Astro.cookies);
+
+if (!admin) {
+	return Astro.redirect('/admin/login');
+}
+
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	try {
+		const formData = await Astro.request.formData();
+		const title = textField(formData, 'title', 'Title');
+		const slug = optionalTextField(formData, 'slug') ?? slugify(title);
+
+		if (!slug) {
+			throw new FormError('Slug is required.');
+		}
+
+		const { data, error: insertError } = await admin.supabase
+			.from('projects')
+			.insert({
+				title,
+				slug,
+				description: textField(formData, 'description', 'Description'),
+				content: optionalTextField(formData, 'content'),
+				type: projectTypeField(formData),
+				status: projectStatusField(formData),
+				year: optionalYearField(formData),
+				featured: booleanField(formData, 'featured'),
+				display_order: integerField(formData, 'display_order'),
+				thumbnail_url: optionalTextField(formData, 'thumbnail_url'),
+				github_repository: optionalTextField(formData, 'github_repository'),
+			})
+			.select('id')
+			.single();
+
+		if (insertError) throw insertError;
+
+		return Astro.redirect(`/admin/projects/${data.id}?created=1`);
+	} catch (caughtError) {
+		error =
+			caughtError instanceof FormError
+				? caughtError.message
+				: 'Project could not be created.';
+	}
+}
+---
+
+<AdminLayout title="New project" user={admin.session.user} error={error}>
+	<section class="admin-panel">
+		<form method="post" class="admin-form admin-form-wide">
+			<label>
+				<span>Title</span>
+				<input name="title" required />
+			</label>
+			<label>
+				<span>Slug</span>
+				<input name="slug" placeholder="generated from title if blank" />
+			</label>
+			<label class="admin-full">
+				<span>Description</span>
+				<textarea name="description" rows="3" required></textarea>
+			</label>
+			<label class="admin-full">
+				<span>Content</span>
+				<textarea name="content" rows="8"></textarea>
+			</label>
+			<label>
+				<span>Type</span>
+				<select name="type">
+					<option value="web">Web</option>
+					<option value="desktop">Desktop</option>
+					<option value="mobile">Mobile</option>
+					<option value="game">Game</option>
+					<option value="tool">Tool</option>
+					<option value="experiment">Experiment</option>
+					<option value="other">Other</option>
+				</select>
+			</label>
+			<label>
+				<span>Status</span>
+				<select name="status">
+					<option value="building">Building</option>
+					<option value="live">Live</option>
+					<option value="archived">Archived</option>
+					<option value="experiment">Experiment</option>
+					<option value="wip">WIP</option>
+					<option value="abandoned">Abandoned</option>
+				</select>
+			</label>
+			<label>
+				<span>Year</span>
+				<input type="number" name="year" min="1900" max="3000" />
+			</label>
+			<label>
+				<span>Display order</span>
+				<input type="number" name="display_order" value="0" />
+			</label>
+			<label>
+				<span>Thumbnail URL</span>
+				<input type="url" name="thumbnail_url" />
+			</label>
+			<label>
+				<span>GitHub repository</span>
+				<input name="github_repository" placeholder="owner/repo" />
+			</label>
+			<label class="admin-checkbox">
+				<input type="checkbox" name="featured" />
+				<span>Featured</span>
+			</label>
+			<button type="submit">Create project</button>
+		</form>
+	</section>
+</AdminLayout>

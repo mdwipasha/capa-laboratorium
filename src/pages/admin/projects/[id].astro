@@ -1,0 +1,560 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { getAdminDb } from '../../../lib/admin/session';
+import { getProjectEditorData } from '../../../lib/db/admin';
+import { formatLinkType, formatProjectType } from '../../../lib/utils/labels';
+import {
+	FormError,
+	booleanField,
+	integerField,
+	optionalTextField,
+	optionalYearField,
+	projectLinkTypeField,
+	projectMediaTypeField,
+	projectStatusField,
+	projectTypeField,
+	requireConfirmation,
+	textField,
+} from '../../../lib/validation/forms';
+
+const admin = await getAdminDb(Astro.cookies);
+
+if (!admin) {
+	return Astro.redirect('/admin/login');
+}
+
+const { id } = Astro.params;
+
+if (!id) {
+	return Astro.redirect('/admin/projects');
+}
+
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	try {
+		const formData = await Astro.request.formData();
+		const action = String(formData.get('action') ?? '');
+
+		if (action === 'update-project') {
+			const { error: updateError } = await admin.supabase
+				.from('projects')
+				.update({
+					title: textField(formData, 'title', 'Title'),
+					slug: textField(formData, 'slug', 'Slug'),
+					description: textField(formData, 'description', 'Description'),
+					content: optionalTextField(formData, 'content'),
+					type: projectTypeField(formData),
+					status: projectStatusField(formData),
+					year: optionalYearField(formData),
+					featured: booleanField(formData, 'featured'),
+					display_order: integerField(formData, 'display_order'),
+					thumbnail_url: optionalTextField(formData, 'thumbnail_url'),
+					github_repository: optionalTextField(formData, 'github_repository'),
+				})
+				.eq('id', id);
+
+			if (updateError) throw updateError;
+
+			return Astro.redirect(`/admin/projects/${id}?saved=1`);
+		}
+
+		if (action === 'add-link') {
+			const { error: insertError } = await admin.supabase
+				.from('project_links')
+				.insert({
+					project_id: id,
+					type: projectLinkTypeField(formData),
+					label: textField(formData, 'label', 'Label'),
+					url: textField(formData, 'url', 'URL'),
+					display_order: integerField(formData, 'display_order'),
+				});
+
+			if (insertError) throw insertError;
+
+			return Astro.redirect(`/admin/projects/${id}?saved=1`);
+		}
+
+		if (action === 'update-link') {
+			const linkId = textField(formData, 'link_id', 'Link');
+			const { error: updateError } = await admin.supabase
+				.from('project_links')
+				.update({
+					type: projectLinkTypeField(formData),
+					label: textField(formData, 'label', 'Label'),
+					url: textField(formData, 'url', 'URL'),
+					display_order: integerField(formData, 'display_order'),
+				})
+				.eq('id', linkId)
+				.eq('project_id', id);
+
+			if (updateError) throw updateError;
+
+			return Astro.redirect(`/admin/projects/${id}?saved=1`);
+		}
+
+		if (action === 'delete-link') {
+			requireConfirmation(formData);
+			const linkId = textField(formData, 'link_id', 'Link');
+			const { error: deleteError } = await admin.supabase
+				.from('project_links')
+				.delete()
+				.eq('id', linkId)
+				.eq('project_id', id);
+
+			if (deleteError) throw deleteError;
+
+			return Astro.redirect(`/admin/projects/${id}?saved=1`);
+		}
+
+		if (action === 'add-media') {
+			const { error: insertError } = await admin.supabase
+				.from('project_media')
+				.insert({
+					project_id: id,
+					type: projectMediaTypeField(formData),
+					url: textField(formData, 'url', 'URL'),
+					thumbnail_url: optionalTextField(formData, 'thumbnail_url'),
+					alt: optionalTextField(formData, 'alt'),
+					caption: optionalTextField(formData, 'caption'),
+					display_order: integerField(formData, 'display_order'),
+				});
+
+			if (insertError) throw insertError;
+
+			return Astro.redirect(`/admin/projects/${id}?saved=1`);
+		}
+
+		if (action === 'update-media') {
+			const mediaId = textField(formData, 'media_id', 'Media');
+			const { error: updateError } = await admin.supabase
+				.from('project_media')
+				.update({
+					type: projectMediaTypeField(formData),
+					url: textField(formData, 'url', 'URL'),
+					thumbnail_url: optionalTextField(formData, 'thumbnail_url'),
+					alt: optionalTextField(formData, 'alt'),
+					caption: optionalTextField(formData, 'caption'),
+					display_order: integerField(formData, 'display_order'),
+				})
+				.eq('id', mediaId)
+				.eq('project_id', id);
+
+			if (updateError) throw updateError;
+
+			return Astro.redirect(`/admin/projects/${id}?saved=1`);
+		}
+
+		if (action === 'delete-media') {
+			requireConfirmation(formData);
+			const mediaId = textField(formData, 'media_id', 'Media');
+			const { error: deleteError } = await admin.supabase
+				.from('project_media')
+				.delete()
+				.eq('id', mediaId)
+				.eq('project_id', id);
+
+			if (deleteError) throw deleteError;
+
+			return Astro.redirect(`/admin/projects/${id}?saved=1`);
+		}
+
+		if (action === 'attach-technology') {
+			const technologyId = textField(formData, 'technology_id', 'Technology');
+			const { error: insertError } = await admin.supabase
+				.from('project_technologies')
+				.upsert({
+					project_id: id,
+					technology_id: technologyId,
+				});
+
+			if (insertError) throw insertError;
+
+			return Astro.redirect(`/admin/projects/${id}?saved=1`);
+		}
+
+		if (action === 'detach-technology') {
+			requireConfirmation(formData);
+			const technologyId = textField(formData, 'technology_id', 'Technology');
+			const { error: deleteError } = await admin.supabase
+				.from('project_technologies')
+				.delete()
+				.eq('project_id', id)
+				.eq('technology_id', technologyId);
+
+			if (deleteError) throw deleteError;
+
+			return Astro.redirect(`/admin/projects/${id}?saved=1`);
+		}
+	} catch (caughtError) {
+		error =
+			caughtError instanceof FormError
+				? caughtError.message
+				: 'Project update could not be completed.';
+	}
+}
+
+let editorData;
+
+try {
+	editorData = await getProjectEditorData(admin.supabase, id);
+} catch {
+	return Astro.redirect('/admin/projects?missing=1');
+}
+
+const { project, links, media, technologies, projectTechnologyIds } =
+	editorData;
+const attachedTechnologies = technologies.filter((technology) =>
+	projectTechnologyIds.has(technology.id),
+);
+const availableTechnologies = technologies.filter(
+	(technology) => !projectTechnologyIds.has(technology.id),
+);
+const message = Astro.url.searchParams.has('created')
+	? 'Project created.'
+	: Astro.url.searchParams.has('saved')
+		? 'Project saved.'
+		: '';
+---
+
+<AdminLayout
+	title={`Edit ${project.title}`}
+	user={admin.session.user}
+	message={message}
+	error={error}
+>
+	<section class="admin-panel">
+		<div class="admin-panel-heading">
+			<h2>Project fields</h2>
+			<a href={`/projects/${project.slug}`}>View public page</a>
+		</div>
+		<form method="post" class="admin-form admin-form-wide">
+			<input type="hidden" name="action" value="update-project" />
+			<label>
+				<span>Title</span>
+				<input name="title" value={project.title} required />
+			</label>
+			<label>
+				<span>Slug</span>
+				<input name="slug" value={project.slug} required />
+			</label>
+			<label class="admin-full">
+				<span>Description</span>
+				<textarea name="description" rows="3" required
+					>{project.description}</textarea
+				>
+			</label>
+			<label class="admin-full">
+				<span>Content</span>
+				<textarea name="content" rows="9">{project.content}</textarea>
+			</label>
+			<label>
+				<span>Type</span>
+				<select name="type">
+					{
+						(
+							[
+								'web',
+								'desktop',
+								'mobile',
+								'game',
+								'tool',
+								'experiment',
+								'other',
+							] as const
+						).map((type) => (
+							<option value={type} selected={project.type === type}>
+								{formatProjectType(type)}
+							</option>
+						))
+					}
+				</select>
+			</label>
+			<label>
+				<span>Status</span>
+				<select name="status">
+					{
+						(
+							[
+								'live',
+								'building',
+								'archived',
+								'experiment',
+								'wip',
+								'abandoned',
+							] as const
+						).map((status) => (
+							<option value={status} selected={project.status === status}>
+								{status}
+							</option>
+						))
+					}
+				</select>
+			</label>
+			<label>
+				<span>Year</span>
+				<input type="number" name="year" value={project.year ?? ''} />
+			</label>
+			<label>
+				<span>Display order</span>
+				<input
+					type="number"
+					name="display_order"
+					value={project.display_order}
+				/>
+			</label>
+			<label>
+				<span>Thumbnail URL</span>
+				<input
+					type="url"
+					name="thumbnail_url"
+					value={project.thumbnail_url ?? ''}
+				/>
+			</label>
+			<label>
+				<span>GitHub repository</span>
+				<input
+					name="github_repository"
+					value={project.github_repository ?? ''}
+				/>
+			</label>
+			<label class="admin-checkbox">
+				<input type="checkbox" name="featured" checked={project.featured} />
+				<span>Featured</span>
+			</label>
+			<button type="submit">Save project</button>
+		</form>
+	</section>
+
+	<section class="admin-panel">
+		<div class="admin-panel-heading">
+			<h2>Links</h2>
+		</div>
+		<div class="admin-list">
+			{
+				links.map((link) => (
+					<div class="admin-record">
+						<form method="post" class="admin-form admin-form-wide">
+							<input type="hidden" name="action" value="update-link" />
+							<input type="hidden" name="link_id" value={link.id} />
+							<label>
+								<span>Type</span>
+								<select name="type">
+									{(
+										[
+											'production',
+											'github',
+											'demo',
+											'documentation',
+											'download',
+											'android',
+											'ios',
+											'other',
+										] as const
+									).map((type) => (
+										<option value={type} selected={link.type === type}>
+											{formatLinkType(type)}
+										</option>
+									))}
+								</select>
+							</label>
+							<label>
+								<span>Label</span>
+								<input name="label" value={link.label} required />
+							</label>
+							<label>
+								<span>URL</span>
+								<input type="url" name="url" value={link.url} required />
+							</label>
+							<label>
+								<span>Order</span>
+								<input
+									type="number"
+									name="display_order"
+									value={link.display_order}
+								/>
+							</label>
+							<button type="submit">Save link</button>
+						</form>
+						<form method="post" class="admin-danger-form">
+							<input type="hidden" name="action" value="delete-link" />
+							<input type="hidden" name="link_id" value={link.id} />
+							<label class="admin-checkbox">
+								<input type="checkbox" name="confirm" required />
+								<span>Confirm delete</span>
+							</label>
+							<button type="submit">Delete link</button>
+						</form>
+					</div>
+				))
+			}
+		</div>
+		<form method="post" class="admin-form admin-form-wide">
+			<input type="hidden" name="action" value="add-link" />
+			<label>
+				<span>Type</span>
+				<select name="type">
+					<option value="production">Open Site</option>
+					<option value="github">GitHub</option>
+					<option value="demo">Demo</option>
+					<option value="documentation">Docs</option>
+					<option value="download">Download</option>
+					<option value="android">Android</option>
+					<option value="ios">iOS</option>
+					<option value="other">Other</option>
+				</select>
+			</label>
+			<label>
+				<span>Label</span>
+				<input name="label" required />
+			</label>
+			<label>
+				<span>URL</span>
+				<input type="url" name="url" required />
+			</label>
+			<label>
+				<span>Order</span>
+				<input type="number" name="display_order" value="0" />
+			</label>
+			<button type="submit">Add link</button>
+		</form>
+	</section>
+
+	<section class="admin-panel">
+		<div class="admin-panel-heading">
+			<h2>Media</h2>
+		</div>
+		<div class="admin-list">
+			{
+				media.map((item) => (
+					<div class="admin-record">
+						<form method="post" class="admin-form admin-form-wide">
+							<input type="hidden" name="action" value="update-media" />
+							<input type="hidden" name="media_id" value={item.id} />
+							<label>
+								<span>Type</span>
+								<select name="type">
+									<option value="image" selected={item.type === 'image'}>
+										Image
+									</option>
+									<option value="video" selected={item.type === 'video'}>
+										Video
+									</option>
+								</select>
+							</label>
+							<label>
+								<span>URL</span>
+								<input type="url" name="url" value={item.url} required />
+							</label>
+							<label>
+								<span>Thumbnail URL</span>
+								<input
+									type="url"
+									name="thumbnail_url"
+									value={item.thumbnail_url ?? ''}
+								/>
+							</label>
+							<label>
+								<span>Alt</span>
+								<input name="alt" value={item.alt ?? ''} />
+							</label>
+							<label>
+								<span>Caption</span>
+								<input name="caption" value={item.caption ?? ''} />
+							</label>
+							<label>
+								<span>Order</span>
+								<input
+									type="number"
+									name="display_order"
+									value={item.display_order}
+								/>
+							</label>
+							<button type="submit">Save media</button>
+						</form>
+						<form method="post" class="admin-danger-form">
+							<input type="hidden" name="action" value="delete-media" />
+							<input type="hidden" name="media_id" value={item.id} />
+							<label class="admin-checkbox">
+								<input type="checkbox" name="confirm" required />
+								<span>Confirm delete</span>
+							</label>
+							<button type="submit">Delete media</button>
+						</form>
+					</div>
+				))
+			}
+		</div>
+		<form method="post" class="admin-form admin-form-wide">
+			<input type="hidden" name="action" value="add-media" />
+			<label>
+				<span>Type</span>
+				<select name="type">
+					<option value="image">Image</option>
+					<option value="video">Video</option>
+				</select>
+			</label>
+			<label>
+				<span>URL</span>
+				<input type="url" name="url" required />
+			</label>
+			<label>
+				<span>Thumbnail URL</span>
+				<input type="url" name="thumbnail_url" />
+			</label>
+			<label>
+				<span>Alt</span>
+				<input name="alt" />
+			</label>
+			<label>
+				<span>Caption</span>
+				<input name="caption" />
+			</label>
+			<label>
+				<span>Order</span>
+				<input type="number" name="display_order" value="0" />
+			</label>
+			<button type="submit">Add media</button>
+		</form>
+	</section>
+
+	<section class="admin-panel">
+		<div class="admin-panel-heading">
+			<h2>Technologies</h2>
+			<a href="/admin/settings">Manage technology list</a>
+		</div>
+		<div class="admin-chip-list">
+			{
+				attachedTechnologies.length > 0 ? (
+					attachedTechnologies.map((technology) => (
+						<form method="post" class="admin-chip-form">
+							<input type="hidden" name="action" value="detach-technology" />
+							<input type="hidden" name="technology_id" value={technology.id} />
+							<input type="hidden" name="confirm" value="on" />
+							<span>{technology.name}</span>
+							<button type="submit">Remove</button>
+						</form>
+					))
+				) : (
+					<p class="admin-empty">No technologies attached.</p>
+				)
+			}
+		</div>
+		{
+			availableTechnologies.length > 0 && (
+				<form method="post" class="admin-form">
+					<input type="hidden" name="action" value="attach-technology" />
+					<label>
+						<span>Technology</span>
+						<select name="technology_id">
+							{availableTechnologies.map((technology) => (
+								<option value={technology.id}>{technology.name}</option>
+							))}
+						</select>
+					</label>
+					<button type="submit">Attach technology</button>
+				</form>
+			)
+		}
+	</section>
+</AdminLayout>

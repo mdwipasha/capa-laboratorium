@@ -1,0 +1,144 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getAdminDb } from '../../lib/admin/session';
+import { listTechnologies } from '../../lib/db/admin';
+import {
+	FormError,
+	requireConfirmation,
+	slugify,
+	textField,
+} from '../../lib/validation/forms';
+
+const admin = await getAdminDb(Astro.cookies);
+
+if (!admin) {
+	return Astro.redirect('/admin/login');
+}
+
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	try {
+		const formData = await Astro.request.formData();
+		const action = String(formData.get('action') ?? '');
+
+		if (action === 'add-technology') {
+			const name = textField(formData, 'name', 'Name');
+			const slug = slugify(String(formData.get('slug') ?? '') || name);
+
+			if (!slug) {
+				throw new FormError('Technology slug is required.');
+			}
+
+			const { error: insertError } = await admin.supabase
+				.from('technologies')
+				.insert({ name, slug });
+
+			if (insertError) throw insertError;
+
+			return Astro.redirect('/admin/settings?saved=1');
+		}
+
+		if (action === 'update-technology') {
+			const id = textField(formData, 'id', 'Technology');
+			const name = textField(formData, 'name', 'Name');
+			const slug = slugify(textField(formData, 'slug', 'Slug'));
+			const { error: updateError } = await admin.supabase
+				.from('technologies')
+				.update({ name, slug })
+				.eq('id', id);
+
+			if (updateError) throw updateError;
+
+			return Astro.redirect('/admin/settings?saved=1');
+		}
+
+		if (action === 'delete-technology') {
+			requireConfirmation(formData);
+			const id = textField(formData, 'id', 'Technology');
+			const { error: deleteError } = await admin.supabase
+				.from('technologies')
+				.delete()
+				.eq('id', id);
+
+			if (deleteError) throw deleteError;
+
+			return Astro.redirect('/admin/settings?saved=1');
+		}
+	} catch (caughtError) {
+		error =
+			caughtError instanceof FormError
+				? caughtError.message
+				: 'Technology could not be saved.';
+	}
+}
+
+let technologies = [];
+
+try {
+	technologies = await listTechnologies(admin.supabase);
+} catch {
+	error = error || 'Technologies could not be loaded.';
+}
+
+const message = Astro.url.searchParams.has('saved') ? 'Settings saved.' : '';
+---
+
+<AdminLayout
+	title="Settings"
+	user={admin.session.user}
+	message={message}
+	error={error}
+>
+	<section class="admin-panel">
+		<div class="admin-panel-heading">
+			<h2>Technologies</h2>
+		</div>
+		<div class="admin-list">
+			{
+				technologies.length > 0 ? (
+					technologies.map((technology) => (
+						<div class="admin-record">
+							<form method="post" class="admin-form admin-form-wide">
+								<input type="hidden" name="action" value="update-technology" />
+								<input type="hidden" name="id" value={technology.id} />
+								<label>
+									<span>Name</span>
+									<input name="name" value={technology.name} required />
+								</label>
+								<label>
+									<span>Slug</span>
+									<input name="slug" value={technology.slug} required />
+								</label>
+								<button type="submit">Save technology</button>
+							</form>
+							<form method="post" class="admin-danger-form">
+								<input type="hidden" name="action" value="delete-technology" />
+								<input type="hidden" name="id" value={technology.id} />
+								<label class="admin-checkbox">
+									<input type="checkbox" name="confirm" required />
+									<span>Confirm delete</span>
+								</label>
+								<button type="submit">Delete technology</button>
+							</form>
+						</div>
+					))
+				) : (
+					<p class="admin-empty">No technologies yet.</p>
+				)
+			}
+		</div>
+		<form method="post" class="admin-form admin-form-wide">
+			<input type="hidden" name="action" value="add-technology" />
+			<label>
+				<span>Name</span>
+				<input name="name" required />
+			</label>
+			<label>
+				<span>Slug</span>
+				<input name="slug" placeholder="generated from name if blank" />
+			</label>
+			<button type="submit">Add technology</button>
+		</form>
+	</section>
+</AdminLayout>

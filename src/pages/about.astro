@@ -1,0 +1,27 @@
+---
+import AboutPreview from '../components/about/AboutPreview.astro';
+import SectionHeader from '../components/ui/SectionHeader.astro';
+import { getAboutData } from '../lib/db/about';
+import Layout from '../layouts/Layout.astro';
+
+const aboutData = await getAboutData();
+const description =
+	aboutData.content?.headline ??
+	'Personal context for the Capa Laboratorium project archive.';
+---
+
+<Layout title="About — Capa Laboratorium" description={description}>
+	<section class="page-heading">
+		<p class="kicker">About</p>
+		<h1>Context for the archive.</h1>
+		<p>
+			A personal note, maintained as archive content rather than hardcoded site
+			copy.
+		</p>
+	</section>
+
+	<section class="content-section section-split">
+		<SectionHeader kicker="Profile" title="Person, interests, coordinates" />
+		<AboutPreview content={aboutData.content} links={aboutData.links} />
+	</section>
+</Layout>

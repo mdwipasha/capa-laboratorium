@@ -1,0 +1,54 @@
+---
+import ProjectFilters from '../../components/projects/ProjectFilters.astro';
+import ProjectRow from '../../components/projects/ProjectRow.astro';
+import SectionHeader from '../../components/ui/SectionHeader.astro';
+import {
+	getProjectYears,
+	getProjects,
+	parseProjectFilters,
+} from '../../lib/db/projects';
+import Layout from '../../layouts/Layout.astro';
+
+const filters = parseProjectFilters(Astro.url.searchParams);
+const [projects, years] = await Promise.all([
+	getProjects(filters),
+	getProjectYears(),
+]);
+---
+
+<Layout
+	title="Projects — Capa Laboratorium"
+	description="Browse the Capa Laboratorium project archive by type, status, year, search, and sort order."
+>
+	<section class="page-heading">
+		<p class="kicker">Projects</p>
+		<h1>Browse the archive by record, not by pitch.</h1>
+		<p>
+			Search across titles and descriptions, then narrow the archive by type,
+			status, or year.
+		</p>
+	</section>
+
+	<section class="content-section">
+		<ProjectFilters filters={filters} years={years} />
+	</section>
+
+	<section class="content-section">
+		<SectionHeader
+			kicker="Results"
+			title="Project index"
+			count={projects.length}
+		/>
+		<div class="project-list">
+			{
+				projects.length > 0 ? (
+					projects.map((project, index) => (
+						<ProjectRow project={project} index={index} />
+					))
+				) : (
+					<p class="empty-line">NO PROJECTS FOUND — try another filter.</p>
+				)
+			}
+		</div>
+	</section>
+</Layout>

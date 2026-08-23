@@ -1,0 +1,251 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getAdminDb } from '../../lib/admin/session';
+import { getAdminAboutData } from '../../lib/db/admin';
+import { formatAboutLinkType } from '../../lib/utils/labels';
+import {
+	FormError,
+	aboutLinkTypeField,
+	booleanField,
+	integerField,
+	optionalTextField,
+	requireConfirmation,
+	textField,
+} from '../../lib/validation/forms';
+
+const admin = await getAdminDb(Astro.cookies);
+
+if (!admin) {
+	return Astro.redirect('/admin/login');
+}
+
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	try {
+		const formData = await Astro.request.formData();
+		const action = String(formData.get('action') ?? '');
+
+		if (action === 'save-about') {
+			const { error: upsertError } = await admin.supabase
+				.from('about_content')
+				.upsert({
+					id: 1,
+					name: textField(formData, 'name', 'Name'),
+					headline: textField(formData, 'headline', 'Headline'),
+					bio: textField(formData, 'bio', 'Bio'),
+					location: optionalTextField(formData, 'location'),
+					website_url: optionalTextField(formData, 'website_url'),
+				});
+
+			if (upsertError) throw upsertError;
+
+			return Astro.redirect('/admin/about?saved=1');
+		}
+
+		if (action === 'add-link') {
+			const { error: insertError } = await admin.supabase
+				.from('about_links')
+				.insert({
+					label: textField(formData, 'label', 'Label'),
+					type: aboutLinkTypeField(formData),
+					url: textField(formData, 'url', 'URL'),
+					display_order: integerField(formData, 'display_order'),
+					active: booleanField(formData, 'active'),
+				});
+
+			if (insertError) throw insertError;
+
+			return Astro.redirect('/admin/about?saved=1');
+		}
+
+		if (action === 'update-link') {
+			const id = textField(formData, 'id', 'Link');
+			const { error: updateError } = await admin.supabase
+				.from('about_links')
+				.update({
+					label: textField(formData, 'label', 'Label'),
+					type: aboutLinkTypeField(formData),
+					url: textField(formData, 'url', 'URL'),
+					display_order: integerField(formData, 'display_order'),
+					active: booleanField(formData, 'active'),
+				})
+				.eq('id', id);
+
+			if (updateError) throw updateError;
+
+			return Astro.redirect('/admin/about?saved=1');
+		}
+
+		if (action === 'delete-link') {
+			requireConfirmation(formData);
+			const id = textField(formData, 'id', 'Link');
+			const { error: deleteError } = await admin.supabase
+				.from('about_links')
+				.delete()
+				.eq('id', id);
+
+			if (deleteError) throw deleteError;
+
+			return Astro.redirect('/admin/about?saved=1');
+		}
+	} catch (caughtError) {
+		error =
+			caughtError instanceof FormError
+				? caughtError.message
+				: 'About content could not be saved.';
+	}
+}
+
+let data = { content: null, links: [] };
+
+try {
+	data = await getAdminAboutData(admin.supabase);
+} catch {
+	error = error || 'About content could not be loaded.';
+}
+
+const message = Astro.url.searchParams.has('saved') ? 'About saved.' : '';
+---
+
+<AdminLayout
+	title="About"
+	user={admin.session.user}
+	message={message}
+	error={error}
+>
+	<section class="admin-panel">
+		<div class="admin-panel-heading">
+			<h2>About content</h2>
+			<a href="/about">View public page</a>
+		</div>
+		<form method="post" class="admin-form admin-form-wide">
+			<input type="hidden" name="action" value="save-about" />
+			<label>
+				<span>Name</span>
+				<input name="name" value={data.content?.name ?? ''} required />
+			</label>
+			<label>
+				<span>Location</span>
+				<input name="location" value={data.content?.location ?? ''} />
+			</label>
+			<label class="admin-full">
+				<span>Headline</span>
+				<textarea name="headline" rows="2" required
+					>{data.content?.headline}</textarea
+				>
+			</label>
+			<label class="admin-full">
+				<span>Bio</span>
+				<textarea name="bio" rows="8" required>{data.content?.bio}</textarea>
+			</label>
+			<label>
+				<span>Website URL</span>
+				<input
+					type="url"
+					name="website_url"
+					value={data.content?.website_url ?? ''}
+				/>
+			</label>
+			<button type="submit">Save about</button>
+		</form>
+	</section>
+
+	<section class="admin-panel">
+		<div class="admin-panel-heading">
+			<h2>About links</h2>
+		</div>
+		<div class="admin-list">
+			{
+				data.links.map((link) => (
+					<div class="admin-record">
+						<form method="post" class="admin-form admin-form-wide">
+							<input type="hidden" name="action" value="update-link" />
+							<input type="hidden" name="id" value={link.id} />
+							<label>
+								<span>Label</span>
+								<input name="label" value={link.label} required />
+							</label>
+							<label>
+								<span>Type</span>
+								<select name="type">
+									{(
+										[
+											'github',
+											'linkedin',
+											'twitter',
+											'instagram',
+											'website',
+											'other',
+										] as const
+									).map((type) => (
+										<option value={type} selected={link.type === type}>
+											{formatAboutLinkType(type)}
+										</option>
+									))}
+								</select>
+							</label>
+							<label>
+								<span>URL</span>
+								<input type="url" name="url" value={link.url} required />
+							</label>
+							<label>
+								<span>Order</span>
+								<input
+									type="number"
+									name="display_order"
+									value={link.display_order}
+								/>
+							</label>
+							<label class="admin-checkbox">
+								<input type="checkbox" name="active" checked={link.active} />
+								<span>Active</span>
+							</label>
+							<button type="submit">Save link</button>
+						</form>
+						<form method="post" class="admin-danger-form">
+							<input type="hidden" name="action" value="delete-link" />
+							<input type="hidden" name="id" value={link.id} />
+							<label class="admin-checkbox">
+								<input type="checkbox" name="confirm" required />
+								<span>Confirm delete</span>
+							</label>
+							<button type="submit">Delete link</button>
+						</form>
+					</div>
+				))
+			}
+		</div>
+		<form method="post" class="admin-form admin-form-wide">
+			<input type="hidden" name="action" value="add-link" />
+			<label>
+				<span>Label</span>
+				<input name="label" required />
+			</label>
+			<label>
+				<span>Type</span>
+				<select name="type">
+					<option value="website">Website</option>
+					<option value="github">GitHub</option>
+					<option value="linkedin">LinkedIn</option>
+					<option value="twitter">Twitter</option>
+					<option value="instagram">Instagram</option>
+					<option value="other">Other</option>
+				</select>
+			</label>
+			<label>
+				<span>URL</span>
+				<input type="url" name="url" required />
+			</label>
+			<label>
+				<span>Order</span>
+				<input type="number" name="display_order" value="0" />
+			</label>
+			<label class="admin-checkbox">
+				<input type="checkbox" name="active" checked />
+				<span>Active</span>
+			</label>
+			<button type="submit">Add link</button>
+		</form>
+	</section>
+</AdminLayout>

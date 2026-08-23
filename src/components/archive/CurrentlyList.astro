@@ -1,0 +1,34 @@
+---
+import { formatCurrentlyCategory } from '../../lib/utils/labels';
+import type { CurrentlyEntry } from '../../types/entities';
+
+interface Props {
+	entries: CurrentlyEntry[];
+}
+
+const { entries } = Astro.props;
+---
+
+{
+	entries.length > 0 ? (
+		<div class="currently-list">
+			{entries.map((entry) => (
+				<p>
+					<span>{formatCurrentlyCategory(entry.category)}</span>
+					{entry.url ? (
+						<a href={entry.url} target="_blank" rel="noreferrer">
+							{entry.title}
+						</a>
+					) : (
+						<strong>{entry.title}</strong>
+					)}
+					{entry.description && <em>{entry.description}</em>}
+				</p>
+			))}
+		</div>
+	) : (
+		<p class="empty-line">
+			NO ACTIVE CURRENTLY ENTRIES — add one from the admin later.
+		</p>
+	)
+}

@@ -1,3 +1,28 @@
+---
+import '../styles/global.css';
+
+interface Props {
+	title?: string;
+	description?: string;
+	canonical?: string;
+	ogImage?: string;
+}
+
+const {
+	title = 'Capa Laboratorium',
+	description = 'A fast, data-driven archive of projects and experiments.',
+	canonical = Astro.url.href,
+	ogImage,
+} = Astro.props;
+
+const navItems = [
+	{ href: '/', label: 'Archive' },
+	{ href: '/projects', label: 'Projects' },
+	{ href: '/about', label: 'About' },
+	{ href: '/#currently', label: 'Now' },
+];
+---
+
 <!doctype html>
 <html lang="en">
 	<head>
@@ -5,19 +30,45 @@
 		<meta name="viewport" content="width=device-width" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<link rel="icon" href="/favicon.ico" />
+		<meta name="description" content={description} />
 		<meta name="generator" content={Astro.generator} />
-		<title>Astro Basics</title>
+		<link rel="canonical" href={canonical} />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={canonical} />
+		{ogImage && <meta property="og:image" content={ogImage} />}
+		<title>{title}</title>
 	</head>
 	<body>
-		<slot />
+		<div class="site-shell">
+			<header class="site-header">
+				<div class="site-header-inner">
+					<a class="site-mark" href="/" aria-label="Capa Laboratorium archive">
+						<span>Capa</span>
+						<span>Laboratorium</span>
+					</a>
+					<nav aria-label="Primary" class="site-nav">
+						{
+							navItems.map((item) => (
+								<a
+									href={item.href}
+									data-active={Astro.url.pathname === item.href}
+								>
+									{item.label}
+								</a>
+							))
+						}
+					</nav>
+				</div>
+			</header>
+			<main class="site-main">
+				<slot />
+			</main>
+			<footer class="site-footer">
+				<p>Project archive, not portfolio.</p>
+				<a href="/projects">Browse all projects</a>
+			</footer>
+		</div>
 	</body>
 </html>
-
-<style>
-	html,
-	body {
-		margin: 0;
-		width: 100%;
-		height: 100%;
-	}
-</style>

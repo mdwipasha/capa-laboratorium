@@ -1,0 +1,141 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { getAdminDb } from '../../../lib/admin/session';
+import { listAdminProjects } from '../../../lib/db/admin';
+import {
+	formatProjectStatus,
+	formatProjectType,
+} from '../../../lib/utils/labels';
+import {
+	FormError,
+	booleanField,
+	integerField,
+	requireConfirmation,
+	textField,
+} from '../../../lib/validation/forms';
+
+const admin = await getAdminDb(Astro.cookies);
+
+if (!admin) {
+	return Astro.redirect('/admin/login');
+}
+
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	try {
+		const formData = await Astro.request.formData();
+		const action = String(formData.get('action') ?? '');
+		const id = textField(formData, 'id', 'Project');
+
+		if (action === 'update-list-fields') {
+			const { error: updateError } = await admin.supabase
+				.from('projects')
+				.update({
+					featured: booleanField(formData, 'featured'),
+					display_order: integerField(formData, 'display_order'),
+				})
+				.eq('id', id);
+
+			if (updateError) throw updateError;
+
+			return Astro.redirect('/admin/projects?saved=1');
+		}
+
+		if (action === 'delete-project') {
+			requireConfirmation(formData);
+			const { error: deleteError } = await admin.supabase
+				.from('projects')
+				.delete()
+				.eq('id', id);
+
+			if (deleteError) throw deleteError;
+
+			return Astro.redirect('/admin/projects?deleted=1');
+		}
+	} catch (caughtError) {
+		error =
+			caughtError instanceof FormError
+				? caughtError.message
+				: 'Project action could not be completed.';
+	}
+}
+
+let projects = [];
+
+try {
+	projects = await listAdminProjects(admin.supabase);
+} catch {
+	error = error || 'Projects could not be loaded.';
+}
+
+const message = Astro.url.searchParams.has('saved')
+	? 'Project updated.'
+	: Astro.url.searchParams.has('deleted')
+		? 'Project deleted.'
+		: '';
+---
+
+<AdminLayout
+	title="Projects"
+	user={admin.session.user}
+	message={message}
+	error={error}
+>
+	<section class="admin-panel">
+		<div class="admin-panel-heading">
+			<h2>Project records</h2>
+			<a href="/admin/projects/new">Create project</a>
+		</div>
+		<div class="admin-list">
+			{
+				projects.length > 0 ? (
+					projects.map((project) => (
+						<div class="admin-record">
+							<a href={`/admin/projects/${project.id}`}>
+								<strong>{project.title}</strong>
+								<span>
+									{formatProjectType(project.type)} /{' '}
+									{formatProjectStatus(project.status)}
+									{project.year ? ` / ${project.year}` : ''}
+								</span>
+							</a>
+							<form method="post" class="admin-inline-form">
+								<input type="hidden" name="action" value="update-list-fields" />
+								<input type="hidden" name="id" value={project.id} />
+								<label>
+									<span>Order</span>
+									<input
+										type="number"
+										name="display_order"
+										value={project.display_order}
+									/>
+								</label>
+								<label class="admin-checkbox">
+									<input
+										type="checkbox"
+										name="featured"
+										checked={project.featured}
+									/>
+									<span>Featured</span>
+								</label>
+								<button type="submit">Save</button>
+							</form>
+							<form method="post" class="admin-danger-form">
+								<input type="hidden" name="action" value="delete-project" />
+								<input type="hidden" name="id" value={project.id} />
+								<label class="admin-checkbox">
+									<input type="checkbox" name="confirm" required />
+									<span>Confirm delete</span>
+								</label>
+								<button type="submit">Delete</button>
+							</form>
+						</div>
+					))
+				) : (
+					<p class="admin-empty">No projects yet.</p>
+				)
+			}
+		</div>
+	</section>
+</AdminLayout>

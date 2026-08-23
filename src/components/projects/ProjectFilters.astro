@@ -1,0 +1,106 @@
+---
+import { formatProjectStatus, formatProjectType } from '../../lib/utils/labels';
+import type { ProjectFilters, ProjectSort } from '../../lib/db/projects';
+import type { ProjectStatus, ProjectType } from '../../types/database';
+
+interface Props {
+	filters: ProjectFilters;
+	years: number[];
+}
+
+const { filters, years } = Astro.props;
+
+const projectTypes: ProjectType[] = [
+	'web',
+	'desktop',
+	'mobile',
+	'game',
+	'tool',
+	'experiment',
+	'other',
+];
+const projectStatuses: ProjectStatus[] = [
+	'live',
+	'building',
+	'archived',
+	'experiment',
+	'wip',
+	'abandoned',
+];
+const sortOptions: { value: ProjectSort; label: string }[] = [
+	{ value: 'featured', label: 'Featured order' },
+	{ value: 'newest', label: 'Newest' },
+	{ value: 'oldest', label: 'Oldest' },
+	{ value: 'title', label: 'Title' },
+];
+---
+
+<form class="archive-controls" method="get" action="/projects">
+	<label>
+		<span>Search</span>
+		<input
+			type="search"
+			name="q"
+			value={filters.search ?? ''}
+			placeholder="title, description, notes"
+		/>
+	</label>
+	<label>
+		<span>Type</span>
+		<select name="type">
+			<option value="">All types</option>
+			{
+				projectTypes.map((type) => (
+					<option value={type} selected={filters.type === type}>
+						{formatProjectType(type)}
+					</option>
+				))
+			}
+		</select>
+	</label>
+	<label>
+		<span>Status</span>
+		<select name="status">
+			<option value="">All status</option>
+			{
+				projectStatuses.map((status) => (
+					<option value={status} selected={filters.status === status}>
+						{formatProjectStatus(status)}
+					</option>
+				))
+			}
+		</select>
+	</label>
+	<label>
+		<span>Year</span>
+		<select name="year">
+			<option value="">All years</option>
+			{
+				years.map((year) => (
+					<option value={year} selected={filters.year === year}>
+						{year}
+					</option>
+				))
+			}
+		</select>
+	</label>
+	<label>
+		<span>Sort</span>
+		<select name="sort">
+			{
+				sortOptions.map((option) => (
+					<option
+						value={option.value}
+						selected={(filters.sort ?? 'featured') === option.value}
+					>
+						{option.label}
+					</option>
+				))
+			}
+		</select>
+	</label>
+	<div class="archive-actions">
+		<button type="submit">Apply</button>
+		<a href="/projects">Reset</a>
+	</div>
+</form>

@@ -64,6 +64,8 @@ Only genuinely public values get the `PUBLIC_` prefix.
 
 Supabase Auth; only admin needs login. Auth = who; Authorization = allowed to do what — both enforced server-side, never solely via a client-side route guard.
 
+Admin authorization for v1 uses an explicit Supabase Auth allowlist stored on the user JWT: `app_metadata.admin = true`. Only trusted server-side/service-role code may assign that metadata. RLS policies check this claim through `public.is_admin()`, and admin routes/mutations must also verify it server-side before using privileged operations.
+
 ## 9. Routes
 
 ```

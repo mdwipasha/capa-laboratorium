@@ -1,0 +1,85 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import {
+	clearAdminSession,
+	getAdminSession,
+	signInAdmin,
+} from '../../lib/admin/session';
+import { FormError, textField } from '../../lib/validation/forms';
+
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	const formData = await Astro.request.formData();
+	const action = String(formData.get('action') ?? 'login');
+
+	if (action === 'logout') {
+		clearAdminSession(Astro.cookies);
+		return Astro.redirect('/admin/login?logged_out=1');
+	}
+
+	try {
+		const email = textField(formData, 'email', 'Email');
+		const password = textField(formData, 'password', 'Password');
+		const result = await signInAdmin(Astro.cookies, email, password);
+
+		if (result.ok) {
+			return Astro.redirect('/admin');
+		}
+
+		error = result.message;
+	} catch (caughtError) {
+		error =
+			caughtError instanceof FormError
+				? caughtError.message
+				: 'Login could not be completed.';
+	}
+} else if (Astro.url.searchParams.get('logout') === '1') {
+	clearAdminSession(Astro.cookies);
+	return Astro.redirect('/admin/login?logged_out=1');
+} else if (await getAdminSession(Astro.cookies)) {
+	return Astro.redirect('/admin');
+}
+
+const message = Astro.url.searchParams.has('logged_out') ? 'Logged out.' : '';
+---
+
+<Layout title="Admin login - Capa Laboratorium" description="Admin login">
+	<section class="admin-login-section">
+		<div class="admin-login-panel">
+			<p class="kicker">Admin</p>
+			<h1>Archive control room.</h1>
+			{
+				message && (
+					<p class="admin-message" role="status">
+						{message}
+					</p>
+				)
+			}
+			{
+				error && (
+					<p class="admin-error" role="alert">
+						{error}
+					</p>
+				)
+			}
+			<form method="post" class="admin-form">
+				<input type="hidden" name="action" value="login" />
+				<label>
+					<span>Email</span>
+					<input type="email" name="email" autocomplete="email" required />
+				</label>
+				<label>
+					<span>Password</span>
+					<input
+						type="password"
+						name="password"
+						autocomplete="current-password"
+						required
+					/>
+				</label>
+				<button type="submit">Sign in</button>
+			</form>
+		</div>
+	</section>
+</Layout>

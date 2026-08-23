@@ -1,0 +1,40 @@
+---
+import { formatAboutLinkType } from '../../lib/utils/labels';
+import type { AboutContent, AboutLink } from '../../types/entities';
+
+interface Props {
+	content: AboutContent | null;
+	links: AboutLink[];
+	compact?: boolean;
+}
+
+const { content, links, compact = false } = Astro.props;
+---
+
+<div class:list={['about-preview', { 'about-preview-compact': compact }]}>
+	{
+		content ? (
+			<>
+				<div>
+					<p class="kicker">{content.location ?? 'About'}</p>
+					<h2>{content.name}</h2>
+					<p class="about-headline">{content.headline}</p>
+				</div>
+				<p class="about-bio">{content.bio}</p>
+				{links.length > 0 && (
+					<nav aria-label="About links" class="text-links">
+						{links.map((link) => (
+							<a href={link.url} target="_blank" rel="noreferrer">
+								{link.label || formatAboutLinkType(link.type)}
+							</a>
+						))}
+					</nav>
+				)}
+			</>
+		) : (
+			<p class="empty-line">
+				ABOUT CONTENT NOT YET PUBLISHED — the archive is ready for it.
+			</p>
+		)
+	}
+</div>
