@@ -23,7 +23,7 @@ const navItems = [
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="robots" content="noindex, nofollow" />
 		<title>{title} - Admin - Capa Laboratorium</title>
 	</head>
@@ -73,5 +73,19 @@ const navItems = [
 				<slot />
 			</main>
 		</div>
+		<script is:inline>
+			document.addEventListener('submit', (event) => {
+				const form = event.target;
+				if (!(form instanceof HTMLFormElement) || form.dataset.submitting) return;
+
+				form.dataset.submitting = 'true';
+				form.setAttribute('aria-busy', 'true');
+				for (const button of form.querySelectorAll('button[type="submit"], button:not([type])')) {
+					if (!(button instanceof HTMLButtonElement)) continue;
+					button.disabled = true;
+					button.textContent = 'Saving…';
+				}
+			});
+		</script>
 	</body>
 </html>

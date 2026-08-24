@@ -24,7 +24,11 @@ const githubLink =
 		: null);
 ---
 
-<article class:list={['project-row', { 'project-row-featured': featured }]}>
+<article
+	class:list={['project-row', { 'project-row-featured': featured }]}
+	data-reveal
+	style={`--reveal-delay: ${Math.min(index, 3) * 55}ms`}
+>
 	<a class="project-row-link" href={`/projects/${project.slug}`}>
 		<span class="project-index">{String(index + 1).padStart(2, '0')}</span>
 		<div class="project-row-main">
@@ -53,6 +57,7 @@ const githubLink =
 							src={primaryMedia.thumbnail_url ?? primaryMedia.url}
 							alt=""
 							loading="lazy"
+							decoding="async"
 						/>
 					</div>
 				)
@@ -66,6 +71,7 @@ const githubLink =
 				href={githubLink.url}
 				target="_blank"
 				rel="noreferrer"
+				aria-label={`${githubLink.label} (opens in new tab)`}
 			>
 				{githubLink.label}
 			</a>

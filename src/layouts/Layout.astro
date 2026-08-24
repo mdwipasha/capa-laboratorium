@@ -1,11 +1,14 @@
 ---
 import '../styles/global.css';
+import { ClientRouter } from 'astro:transitions';
 
 interface Props {
 	title?: string;
 	description?: string;
 	canonical?: string;
 	ogImage?: string;
+	noindex?: boolean;
+	enableTransitions?: boolean;
 }
 
 const {
@@ -13,6 +16,8 @@ const {
 	description = 'A fast, data-driven archive of projects and experiments.',
 	canonical = Astro.url.href,
 	ogImage,
+	noindex = false,
+	enableTransitions = true,
 } = Astro.props;
 
 const navItems = [
@@ -24,13 +29,14 @@ const navItems = [
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-motion={enableTransitions ? 'true' : undefined}>
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<link rel="icon" href="/favicon.ico" />
 		<meta name="description" content={description} />
+		{noindex && <meta name="robots" content="noindex, nofollow" />}
 		<meta name="generator" content={Astro.generator} />
 		<link rel="canonical" href={canonical} />
 		<meta property="og:type" content="website" />
@@ -38,7 +44,17 @@ const navItems = [
 		<meta property="og:description" content={description} />
 		<meta property="og:url" content={canonical} />
 		{ogImage && <meta property="og:image" content={ogImage} />}
+		<meta name="twitter:card" content="summary_large_image" />
 		<title>{title}</title>
+		<script is:inline>
+			if (
+				document.documentElement.dataset.motion === 'true' &&
+				!window.matchMedia('(prefers-reduced-motion: reduce)').matches
+			) {
+				document.documentElement.classList.add('motion-ready');
+			}
+		</script>
+		{enableTransitions && <ClientRouter />}
 	</head>
 	<body>
 		<div class="site-shell">
@@ -70,5 +86,49 @@ const navItems = [
 				<a href="/projects">Browse all projects</a>
 			</footer>
 		</div>
+		<script is:inline>
+			if (document.documentElement.dataset.motion === 'true') {
+				let revealObserver;
+				const reducedMotion = window.matchMedia(
+					'(prefers-reduced-motion: reduce)',
+				);
+
+				function revealEverything() {
+					document.querySelectorAll('[data-reveal]').forEach((element) => {
+						element.classList.add('is-revealed');
+					});
+				}
+
+				function prepareReveals() {
+					revealObserver?.disconnect();
+
+					if (reducedMotion.matches || !('IntersectionObserver' in window)) {
+						revealEverything();
+						return;
+					}
+
+					revealObserver = new IntersectionObserver(
+						(entries) => {
+							entries.forEach((entry) => {
+								if (!entry.isIntersecting) return;
+								entry.target.classList.add('is-revealed');
+								revealObserver.unobserve(entry.target);
+							});
+						},
+						{ rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
+					);
+
+					document.querySelectorAll('[data-reveal]').forEach((element) => {
+						if (!element.classList.contains('is-revealed')) {
+							revealObserver.observe(element);
+						}
+					});
+				}
+
+				prepareReveals();
+				document.addEventListener('astro:page-load', prepareReveals);
+				reducedMotion.addEventListener('change', prepareReveals);
+			}
+		</script>
 	</body>
 </html>

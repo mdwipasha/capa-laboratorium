@@ -13,7 +13,7 @@ const { entries } = Astro.props;
 	entries.length > 0 ? (
 		<div class="currently-list">
 			{entries.map((entry) => (
-				<p>
+				<p data-reveal>
 					<span>{formatCurrentlyCategory(entry.category)}</span>
 					{entry.url ? (
 						<a href={entry.url} target="_blank" rel="noreferrer">

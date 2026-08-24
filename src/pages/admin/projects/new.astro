@@ -4,12 +4,15 @@ import { getAdminDb } from '../../../lib/admin/session';
 import {
 	FormError,
 	booleanField,
+	githubRepositoryField,
 	integerField,
 	optionalTextField,
+	optionalUrlField,
 	optionalYearField,
 	projectStatusField,
 	projectTypeField,
 	slugify,
+	slugField,
 	textField,
 } from '../../../lib/validation/forms';
 
@@ -25,7 +28,8 @@ if (Astro.request.method === 'POST') {
 	try {
 		const formData = await Astro.request.formData();
 		const title = textField(formData, 'title', 'Title');
-		const slug = optionalTextField(formData, 'slug') ?? slugify(title);
+		const suppliedSlug = optionalTextField(formData, 'slug');
+		const slug = suppliedSlug ? slugField(formData) : slugify(title);
 
 		if (!slug) {
 			throw new FormError('Slug is required.');
@@ -43,13 +47,18 @@ if (Astro.request.method === 'POST') {
 				year: optionalYearField(formData),
 				featured: booleanField(formData, 'featured'),
 				display_order: integerField(formData, 'display_order'),
-				thumbnail_url: optionalTextField(formData, 'thumbnail_url'),
-				github_repository: optionalTextField(formData, 'github_repository'),
+				thumbnail_url: optionalUrlField(
+					formData,
+					'thumbnail_url',
+					'Thumbnail URL',
+				),
+				github_repository: githubRepositoryField(formData),
 			})
 			.select('id')
 			.single();
 
 		if (insertError) throw insertError;
+		if (!data) throw new FormError('Project could not be created.');
 
 		return Astro.redirect(`/admin/projects/${data.id}?created=1`);
 	} catch (caughtError) {

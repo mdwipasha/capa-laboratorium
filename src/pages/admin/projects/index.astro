@@ -13,6 +13,7 @@ import {
 	requireConfirmation,
 	textField,
 } from '../../../lib/validation/forms';
+import type { Project } from '../../../types/entities';
 
 const admin = await getAdminDb(Astro.cookies);
 
@@ -53,6 +54,8 @@ if (Astro.request.method === 'POST') {
 
 			return Astro.redirect('/admin/projects?deleted=1');
 		}
+
+		throw new FormError('Unsupported project action.');
 	} catch (caughtError) {
 		error =
 			caughtError instanceof FormError
@@ -61,7 +64,7 @@ if (Astro.request.method === 'POST') {
 	}
 }
 
-let projects = [];
+let projects: Project[] = [];
 
 try {
 	projects = await listAdminProjects(admin.supabase);

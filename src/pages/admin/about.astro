@@ -9,9 +9,12 @@ import {
 	booleanField,
 	integerField,
 	optionalTextField,
+	optionalUrlField,
 	requireConfirmation,
 	textField,
+	urlField,
 } from '../../lib/validation/forms';
+import type { AboutContent, AboutLink } from '../../types/entities';
 
 const admin = await getAdminDb(Astro.cookies);
 
@@ -35,7 +38,7 @@ if (Astro.request.method === 'POST') {
 					headline: textField(formData, 'headline', 'Headline'),
 					bio: textField(formData, 'bio', 'Bio'),
 					location: optionalTextField(formData, 'location'),
-					website_url: optionalTextField(formData, 'website_url'),
+				website_url: optionalUrlField(formData, 'website_url', 'Website URL'),
 				});
 
 			if (upsertError) throw upsertError;
@@ -49,7 +52,7 @@ if (Astro.request.method === 'POST') {
 				.insert({
 					label: textField(formData, 'label', 'Label'),
 					type: aboutLinkTypeField(formData),
-					url: textField(formData, 'url', 'URL'),
+					url: urlField(formData, 'url', 'URL'),
 					display_order: integerField(formData, 'display_order'),
 					active: booleanField(formData, 'active'),
 				});
@@ -66,7 +69,7 @@ if (Astro.request.method === 'POST') {
 				.update({
 					label: textField(formData, 'label', 'Label'),
 					type: aboutLinkTypeField(formData),
-					url: textField(formData, 'url', 'URL'),
+					url: urlField(formData, 'url', 'URL'),
 					display_order: integerField(formData, 'display_order'),
 					active: booleanField(formData, 'active'),
 				})
@@ -89,6 +92,8 @@ if (Astro.request.method === 'POST') {
 
 			return Astro.redirect('/admin/about?saved=1');
 		}
+
+		throw new FormError('Unsupported about action.');
 	} catch (caughtError) {
 		error =
 			caughtError instanceof FormError
@@ -97,7 +102,10 @@ if (Astro.request.method === 'POST') {
 	}
 }
 
-let data = { content: null, links: [] };
+let data: { content: AboutContent | null; links: AboutLink[] } = {
+	content: null,
+	links: [],
+};
 
 try {
 	data = await getAdminAboutData(admin.supabase);

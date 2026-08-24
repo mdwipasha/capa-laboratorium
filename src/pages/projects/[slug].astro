@@ -6,12 +6,16 @@ import {
 	githubRepositoryUrl,
 } from '../../lib/utils/labels';
 import { getProjectBySlug } from '../../lib/db/projects';
+import { getLatestGitHubRelease } from '../../lib/github/releases';
 import Layout from '../../layouts/Layout.astro';
 import type { ProjectLinkType } from '../../types/database';
 import type { ProjectLink } from '../../types/entities';
 
 const { slug } = Astro.params;
 const project = slug ? await getProjectBySlug(slug) : null;
+const latestRelease = project?.github_repository
+	? await getLatestGitHubRelease(project.github_repository)
+	: null;
 
 if (!project) {
 	Astro.response.status = 404;
@@ -81,6 +85,18 @@ const contentBlocks =
 		?.split(/\n{2,}/)
 		.map((block) => block.trim())
 		.filter(Boolean) ?? [];
+
+const formattedReleaseDate = latestRelease?.publishedAt
+	? new Intl.DateTimeFormat('en', {
+			dateStyle: 'medium',
+		}).format(new Date(latestRelease.publishedAt))
+	: null;
+
+function formatAssetSize(size: number) {
+	if (size < 1024) return `${size} B`;
+	if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+	return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
 ---
 
 <Layout
@@ -95,7 +111,7 @@ const contentBlocks =
 	{
 		project ? (
 			<>
-				<section class="project-detail-hero">
+				<section class="project-detail-hero" data-reveal>
 					<div>
 						<p class="kicker">Project record</p>
 						<h1>{project.title}</h1>
@@ -107,7 +123,7 @@ const contentBlocks =
 					</aside>
 				</section>
 
-				<section class="project-detail-intro">
+				<section class="project-detail-intro" data-reveal>
 					<p>{project.description}</p>
 					{actionLinks.length > 0 && (
 						<nav aria-label={`${project.title} links`} class="project-actions">
@@ -121,8 +137,36 @@ const contentBlocks =
 					)}
 				</section>
 
+				{latestRelease && (
+					<section class="content-section project-release" data-reveal>
+						<div>
+							<p class="kicker">GitHub release</p>
+							<h2>Download latest release</h2>
+							<p>
+								{latestRelease.name} · {latestRelease.tagName}
+								{formattedReleaseDate ? ` · ${formattedReleaseDate}` : ''}
+							</p>
+						</div>
+						<div class="project-release-assets">
+							{latestRelease.assets.length > 0 ? (
+								latestRelease.assets.map((asset) => (
+									<a href={asset.downloadUrl} target="_blank" rel="noreferrer">
+										<span>Download · {formatAssetSize(asset.size)}</span>
+										<strong>{asset.name}</strong>
+									</a>
+								))
+							) : (
+								<a href={latestRelease.url} target="_blank" rel="noreferrer">
+									<span>GitHub</span>
+									<strong>View latest release</strong>
+								</a>
+							)}
+						</div>
+					</section>
+				)}
+
 				{project.technologies.length > 0 && (
-					<section class="content-section detail-strip">
+					<section class="content-section detail-strip" data-reveal>
 						<p class="kicker">Technology</p>
 						<ul
 							class="detail-tech-list"
@@ -136,7 +180,7 @@ const contentBlocks =
 				)}
 
 				{project.media.length > 0 && (
-					<section class="content-section">
+					<section class="content-section" data-reveal>
 						<div class="detail-media-grid">
 							{project.media.map((media) => (
 								<figure>
@@ -145,11 +189,18 @@ const contentBlocks =
 											controls
 											src={media.url}
 											poster={media.thumbnail_url ?? undefined}
+											preload="metadata"
+											playsinline
 										>
 											<track kind="captions" />
 										</video>
 									) : (
-										<img src={media.url} alt={media.alt ?? ''} loading="lazy" />
+										<img
+											src={media.url}
+											alt={media.alt ?? ''}
+											loading="lazy"
+											decoding="async"
+										/>
 									)}
 									{media.caption && <figcaption>{media.caption}</figcaption>}
 								</figure>
@@ -159,7 +210,7 @@ const contentBlocks =
 				)}
 
 				{contentBlocks.length > 0 && (
-					<section class="content-section detail-content">
+					<section class="content-section detail-content" data-reveal>
 						<p class="kicker">Notes</p>
 						<div>
 							{contentBlocks.map((block) => (

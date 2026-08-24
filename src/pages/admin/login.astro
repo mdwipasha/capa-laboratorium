@@ -44,7 +44,12 @@ if (Astro.request.method === 'POST') {
 const message = Astro.url.searchParams.has('logged_out') ? 'Logged out.' : '';
 ---
 
-<Layout title="Admin login - Capa Laboratorium" description="Admin login">
+<Layout
+	title="Admin login - Capa Laboratorium"
+	description="Admin login"
+	noindex
+	enableTransitions={false}
+>
 	<section class="admin-login-section">
 		<div class="admin-login-panel">
 			<p class="kicker">Admin</p>
@@ -82,4 +87,20 @@ const message = Astro.url.searchParams.has('logged_out') ? 'Logged out.' : '';
 			</form>
 		</div>
 	</section>
+	<script is:inline>
+		document.addEventListener('submit', (event) => {
+			const form = event.target;
+			if (!(form instanceof HTMLFormElement) || form.dataset.submitting) return;
+
+			form.dataset.submitting = 'true';
+			form.setAttribute('aria-busy', 'true');
+			const button = form.querySelector(
+				'button[type="submit"], button:not([type])',
+			);
+			if (button instanceof HTMLButtonElement) {
+				button.disabled = true;
+				button.textContent = 'Signing in…';
+			}
+		});
+	</script>
 </Layout>

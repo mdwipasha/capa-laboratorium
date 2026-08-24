@@ -19,6 +19,11 @@ export interface ProjectFilters {
 	sort?: ProjectSort;
 }
 
+export interface ProjectSitemapEntry {
+	slug: string;
+	updated_at: string;
+}
+
 interface ProjectTechnologyRow extends ProjectTechnology {
 	technologies: Technology | null;
 }
@@ -228,5 +233,26 @@ export async function getProjectBySlug(slug: string) {
 	} catch (error) {
 		console.error(`Project could not be loaded for slug: ${slug}`, error);
 		return null;
+	}
+}
+
+export async function getProjectSitemapEntries(): Promise<
+	ProjectSitemapEntry[]
+> {
+	try {
+		const supabase = createServerSupabaseClient();
+		const { data, error } = await supabase
+			.from('projects')
+			.select('slug, updated_at')
+			.order('updated_at', { ascending: false });
+
+		if (error) {
+			throw error;
+		}
+
+		return (data ?? []) as ProjectSitemapEntry[];
+	} catch (error) {
+		console.error('Project sitemap entries could not be loaded.', error);
+		return [];
 	}
 }

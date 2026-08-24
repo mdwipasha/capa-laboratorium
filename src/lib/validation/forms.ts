@@ -79,9 +79,9 @@ export function integerField(formData: FormData, name: string, fallback = 0) {
 		return fallback;
 	}
 
-	const parsed = Number.parseInt(value, 10);
+	const parsed = Number(value);
 
-	if (!Number.isFinite(parsed)) {
+	if (!Number.isInteger(parsed)) {
 		throw new FormError(`${name} must be a valid number.`);
 	}
 
@@ -95,9 +95,9 @@ export function optionalYearField(formData: FormData) {
 		return null;
 	}
 
-	const parsed = Number.parseInt(value, 10);
+	const parsed = Number(value);
 
-	if (!Number.isFinite(parsed) || parsed < 1900 || parsed > 3000) {
+	if (!Number.isInteger(parsed) || parsed < 1900 || parsed > 3000) {
 		throw new FormError('Year must be between 1900 and 3000.');
 	}
 
@@ -158,6 +158,68 @@ export function slugify(value: string) {
 		.trim()
 		.replace(/[^a-z0-9]+/g, '-')
 		.replace(/^-+|-+$/g, '');
+}
+
+export function slugField(formData: FormData, name = 'slug') {
+	const slug = textField(formData, name, 'Slug');
+
+	if (slugify(slug) !== slug) {
+		throw new FormError(
+			'Slug must use lowercase letters, numbers, and single hyphens only.',
+		);
+	}
+
+	return slug;
+}
+
+export function urlField(formData: FormData, name: string, label: string) {
+	const value = textField(formData, name, label);
+
+	try {
+		const parsed = new URL(value);
+
+		if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+			throw new Error('Unsupported protocol');
+		}
+	} catch {
+		throw new FormError(`${label} must be a valid http(s) URL.`);
+	}
+
+	return value;
+}
+
+export function optionalUrlField(formData: FormData, name: string, label: string) {
+	const value = optionalTextField(formData, name);
+
+	if (!value) {
+		return null;
+	}
+
+	try {
+		const parsed = new URL(value);
+
+		if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+			throw new Error('Unsupported protocol');
+		}
+	} catch {
+		throw new FormError(`${label} must be a valid http(s) URL.`);
+	}
+
+	return value;
+}
+
+export function githubRepositoryField(formData: FormData) {
+	const repository = optionalTextField(formData, 'github_repository');
+
+	if (!repository) {
+		return null;
+	}
+
+	if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+		throw new FormError('GitHub repository must use the owner/repository format.');
+	}
+
+	return repository;
 }
 
 export function requireConfirmation(formData: FormData) {

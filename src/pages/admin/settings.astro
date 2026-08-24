@@ -8,6 +8,7 @@ import {
 	slugify,
 	textField,
 } from '../../lib/validation/forms';
+import type { Technology } from '../../types/entities';
 
 const admin = await getAdminDb(Astro.cookies);
 
@@ -65,6 +66,8 @@ if (Astro.request.method === 'POST') {
 
 			return Astro.redirect('/admin/settings?saved=1');
 		}
+
+		throw new FormError('Unsupported settings action.');
 	} catch (caughtError) {
 		error =
 			caughtError instanceof FormError
@@ -73,7 +76,7 @@ if (Astro.request.method === 'POST') {
 	}
 }
 
-let technologies = [];
+let technologies: Technology[] = [];
 
 try {
 	technologies = await listTechnologies(admin.supabase);

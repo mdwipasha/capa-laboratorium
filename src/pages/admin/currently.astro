@@ -9,9 +9,11 @@ import {
 	currentlyCategoryField,
 	integerField,
 	optionalTextField,
+	optionalUrlField,
 	requireConfirmation,
 	textField,
 } from '../../lib/validation/forms';
+import type { CurrentlyEntry } from '../../types/entities';
 
 const admin = await getAdminDb(Astro.cookies);
 
@@ -33,7 +35,7 @@ if (Astro.request.method === 'POST') {
 					category: currentlyCategoryField(formData),
 					title: textField(formData, 'title', 'Title'),
 					description: optionalTextField(formData, 'description'),
-					url: optionalTextField(formData, 'url'),
+					url: optionalUrlField(formData, 'url', 'URL'),
 					active: booleanField(formData, 'active'),
 					display_order: integerField(formData, 'display_order'),
 				});
@@ -51,7 +53,7 @@ if (Astro.request.method === 'POST') {
 					category: currentlyCategoryField(formData),
 					title: textField(formData, 'title', 'Title'),
 					description: optionalTextField(formData, 'description'),
-					url: optionalTextField(formData, 'url'),
+					url: optionalUrlField(formData, 'url', 'URL'),
 					active: booleanField(formData, 'active'),
 					display_order: integerField(formData, 'display_order'),
 				})
@@ -74,6 +76,8 @@ if (Astro.request.method === 'POST') {
 
 			return Astro.redirect('/admin/currently?saved=1');
 		}
+
+		throw new FormError('Unsupported Currently action.');
 	} catch (caughtError) {
 		error =
 			caughtError instanceof FormError
@@ -82,7 +86,7 @@ if (Astro.request.method === 'POST') {
 	}
 }
 
-let entries = [];
+let entries: CurrentlyEntry[] = [];
 
 try {
 	entries = await listCurrentlyEntries(admin.supabase);

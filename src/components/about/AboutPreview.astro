@@ -11,7 +11,10 @@ interface Props {
 const { content, links, compact = false } = Astro.props;
 ---
 
-<div class:list={['about-preview', { 'about-preview-compact': compact }]}>
+<div
+	class:list={['about-preview', { 'about-preview-compact': compact }]}
+	data-reveal
+>
 	{
 		content ? (
 			<>

@@ -6,15 +6,19 @@ import { formatLinkType, formatProjectType } from '../../../lib/utils/labels';
 import {
 	FormError,
 	booleanField,
+	githubRepositoryField,
 	integerField,
 	optionalTextField,
+	optionalUrlField,
 	optionalYearField,
 	projectLinkTypeField,
 	projectMediaTypeField,
 	projectStatusField,
 	projectTypeField,
 	requireConfirmation,
+	slugField,
 	textField,
+	urlField,
 } from '../../../lib/validation/forms';
 
 const admin = await getAdminDb(Astro.cookies);
@@ -41,7 +45,7 @@ if (Astro.request.method === 'POST') {
 				.from('projects')
 				.update({
 					title: textField(formData, 'title', 'Title'),
-					slug: textField(formData, 'slug', 'Slug'),
+					slug: slugField(formData),
 					description: textField(formData, 'description', 'Description'),
 					content: optionalTextField(formData, 'content'),
 					type: projectTypeField(formData),
@@ -49,8 +53,12 @@ if (Astro.request.method === 'POST') {
 					year: optionalYearField(formData),
 					featured: booleanField(formData, 'featured'),
 					display_order: integerField(formData, 'display_order'),
-					thumbnail_url: optionalTextField(formData, 'thumbnail_url'),
-					github_repository: optionalTextField(formData, 'github_repository'),
+					thumbnail_url: optionalUrlField(
+						formData,
+						'thumbnail_url',
+						'Thumbnail URL',
+					),
+					github_repository: githubRepositoryField(formData),
 				})
 				.eq('id', id);
 
@@ -66,7 +74,7 @@ if (Astro.request.method === 'POST') {
 					project_id: id,
 					type: projectLinkTypeField(formData),
 					label: textField(formData, 'label', 'Label'),
-					url: textField(formData, 'url', 'URL'),
+					url: urlField(formData, 'url', 'URL'),
 					display_order: integerField(formData, 'display_order'),
 				});
 
@@ -82,7 +90,7 @@ if (Astro.request.method === 'POST') {
 				.update({
 					type: projectLinkTypeField(formData),
 					label: textField(formData, 'label', 'Label'),
-					url: textField(formData, 'url', 'URL'),
+					url: urlField(formData, 'url', 'URL'),
 					display_order: integerField(formData, 'display_order'),
 				})
 				.eq('id', linkId)
@@ -113,8 +121,12 @@ if (Astro.request.method === 'POST') {
 				.insert({
 					project_id: id,
 					type: projectMediaTypeField(formData),
-					url: textField(formData, 'url', 'URL'),
-					thumbnail_url: optionalTextField(formData, 'thumbnail_url'),
+					url: urlField(formData, 'url', 'URL'),
+					thumbnail_url: optionalUrlField(
+						formData,
+						'thumbnail_url',
+						'Thumbnail URL',
+					),
 					alt: optionalTextField(formData, 'alt'),
 					caption: optionalTextField(formData, 'caption'),
 					display_order: integerField(formData, 'display_order'),
@@ -131,8 +143,12 @@ if (Astro.request.method === 'POST') {
 				.from('project_media')
 				.update({
 					type: projectMediaTypeField(formData),
-					url: textField(formData, 'url', 'URL'),
-					thumbnail_url: optionalTextField(formData, 'thumbnail_url'),
+					url: urlField(formData, 'url', 'URL'),
+					thumbnail_url: optionalUrlField(
+						formData,
+						'thumbnail_url',
+						'Thumbnail URL',
+					),
 					alt: optionalTextField(formData, 'alt'),
 					caption: optionalTextField(formData, 'caption'),
 					display_order: integerField(formData, 'display_order'),
@@ -186,6 +202,8 @@ if (Astro.request.method === 'POST') {
 
 			return Astro.redirect(`/admin/projects/${id}?saved=1`);
 		}
+
+		throw new FormError('Unsupported project action.');
 	} catch (caughtError) {
 		error =
 			caughtError instanceof FormError
@@ -250,7 +268,7 @@ const message = Astro.url.searchParams.has('created')
 			</label>
 			<label>
 				<span>Type</span>
-				<select name="type">
+				<select id="project-type" name="type">
 					{
 						(
 							[
@@ -339,7 +357,7 @@ const message = Astro.url.searchParams.has('created')
 							<input type="hidden" name="link_id" value={link.id} />
 							<label>
 								<span>Type</span>
-								<select name="type">
+								<select name="type" data-link-type-select>
 									{(
 										[
 											'production',
@@ -393,7 +411,7 @@ const message = Astro.url.searchParams.has('created')
 			<input type="hidden" name="action" value="add-link" />
 			<label>
 				<span>Type</span>
-				<select name="type">
+				<select name="type" data-link-type-select data-new-link-type-select>
 					<option value="production">Open Site</option>
 					<option value="github">GitHub</option>
 					<option value="demo">Demo</option>
@@ -530,7 +548,10 @@ const message = Astro.url.searchParams.has('created')
 						<form method="post" class="admin-chip-form">
 							<input type="hidden" name="action" value="detach-technology" />
 							<input type="hidden" name="technology_id" value={technology.id} />
-							<input type="hidden" name="confirm" value="on" />
+							<label class="admin-checkbox">
+								<input type="checkbox" name="confirm" required />
+								<span>Confirm</span>
+							</label>
 							<span>{technology.name}</span>
 							<button type="submit">Remove</button>
 						</form>
@@ -557,4 +578,35 @@ const message = Astro.url.searchParams.has('created')
 			)
 		}
 	</section>
+	<script is:inline>
+		const projectType = document.querySelector('#project-type');
+		const linkTypeSelects = document.querySelectorAll('[data-link-type-select]');
+		const supportedLinkTypes = {
+			web: ['production', 'github', 'demo', 'documentation', 'other'],
+			desktop: ['download', 'github', 'documentation', 'demo', 'other'],
+			mobile: ['ios', 'android', 'github', 'documentation', 'demo', 'other'],
+			game: ['demo', 'download', 'production', 'github', 'documentation', 'other'],
+			tool: ['production', 'demo', 'download', 'github', 'documentation', 'other'],
+			experiment: ['demo', 'production', 'github', 'documentation', 'download', 'other'],
+			other: ['production', 'demo', 'github', 'documentation', 'download', 'other'],
+		};
+
+		function updateLinkTypeOptions() {
+			if (!(projectType instanceof HTMLSelectElement)) return;
+			const allowed = supportedLinkTypes[projectType.value] || supportedLinkTypes.other;
+
+			for (const select of linkTypeSelects) {
+				if (!(select instanceof HTMLSelectElement)) continue;
+				if (select.hasAttribute('data-new-link-type-select') && !allowed.includes(select.value)) {
+					select.value = allowed[0];
+				}
+				for (const option of select.options) {
+					option.hidden = !allowed.includes(option.value) && option.value !== select.value;
+				}
+			}
+		}
+
+		updateLinkTypeOptions();
+		projectType?.addEventListener('change', updateLinkTypeOptions);
+	</script>
 </AdminLayout>
